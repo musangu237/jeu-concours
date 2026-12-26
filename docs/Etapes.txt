@@ -1,0 +1,27 @@
+﻿JEU CONCOURS : CE QUE TU FAIS, DANS L'ORDRE
+
+AVANT DE COMMENCER
+Mets le dossier jeu-concours sur ton PC, à côté de caisse-momo.
+Ouvre-le, tape cmd dans la barre d'adresse de la fenêtre, puis Entrée.
+Dans l'invite de commande, tape : claude
+
+PHASE 1 : L'APPLICATION, SANS BASE
+Écris : Lis docs/PROMPT.md et fais la phase 1.
+
+PHASE 2 : L'APK DE TEST
+Tape /clear, puis écris : Lis docs/PROMPT.md et docs/SUIVI.md, puis fais la phase 2.
+Installe l'APK et teste. Écris ensuite : APK validé (ou tes corrections).
+
+PHASE 3 : LA BASE SUPABASE
+Tape /clear, puis écris : APK validé. Lis docs/PROMPT.md et docs/SUIVI.md, puis fais la phase 3.
+Ne colle jamais la clé secrète dans la discussion.
+
+PHASE 4 : L'APK DE PRODUCTION
+Suis PRODUCTION.md. La commande principale est :
+eas build --platform android --profile production
+
+TU AS DÉJÀ COMMENCÉ AVEC L'ANCIEN PROMPT ?
+Remplace le fichier docs/PROMPT.md par le nouveau.
+Écris ensuite : Relis docs/PROMPT.md, il a changé. Adapte l'application, puis arrête-toi.
+
+Le code est déjà sur ton PC, dans ce dossier. Tu n'as pas besoin de git clone.
