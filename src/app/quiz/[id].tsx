@@ -125,7 +125,10 @@ function Questions({ eleve: e, depart, finir }: { eleve: EleveVue; depart: Parti
   return (
     <Ecran pied={<Bouton titre={choix === null ? 'Passer' : position + 1 === questions.length ? 'Terminer' : 'Suivant'} genre={choix === null ? 'clair' : 'plein'} onPress={suivante} />}>
       <View style={styles.haut}>
-        <Texte poids="demi" couleur={couleurs.doux}>{e.prenom} · Question {position + 1} sur {questions.length}</Texte>
+        <View style={{ flexShrink: 1 }}>
+          <Texte taille={15} couleur={couleurs.doux} numberOfLines={1}>{e.prenom}</Texte>
+          <Texte poids="demi">Question {position + 1} sur {questions.length}</Texte>
+        </View>
         <View accessibilityLabel={`Temps restant : ${chrono(reste)}`} style={[styles.chrono, urgent && { backgroundColor: couleurs.rougePale }]}>
           <Icone nom="chrono" taille={20} couleur={urgent ? couleurs.rouge : couleurs.texte} />
           <Texte taille={19} poids="gras" couleur={urgent ? couleurs.rouge : couleurs.texte} maxFontSizeMultiplier={1.1}>{chrono(reste)}</Texte>
@@ -159,7 +162,7 @@ function Fini({ eleve: e }: { eleve: EleveVue }) {
 }
 
 const styles = StyleSheet.create({
-  haut: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', paddingTop: 8 },
+  haut: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingTop: 8 },
   chrono: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: couleurs.pale, borderRadius: 99, paddingHorizontal: 14, paddingVertical: 6 },
   barre: { height: 10, borderRadius: 5, backgroundColor: couleurs.gris, overflow: 'hidden' },
   avance: { height: 10, borderRadius: 5, backgroundColor: couleurs.turquoise },

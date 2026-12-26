@@ -5,7 +5,7 @@ import type {
   Niveau, NouveauDossier, Question, Reglages, Resultat, ResumeCandidat, SessionQuiz, TableauDeBord,
 } from '@/domaine/types';
 import { ErreurService, type DataService } from '../contrat';
-import { COMPTE_DEMO, baseDepart, type BaseDemo, type CandidatDemo } from './donnees';
+import { CODE_DEMO, COMPTE_DEMO, baseDepart, type BaseDemo, type CandidatDemo } from './donnees';
 
 const CLE = 'demo:base';
 const MAX_CODES_FAUX = 5;
@@ -34,6 +34,7 @@ const cleImage = (id: string, type: keyof ImagesDossier) => `serveur-${id}-${typ
 /** Tout reste sur ce téléphone. Les règles sont celles que la base devra suivre en phase 3. */
 export class ServiceDemo implements DataService {
   readonly mode = 'demo' as const;
+  readonly demonstration = { ...COMPTE_DEMO, code: CODE_DEMO };
   private base: BaseDemo | null = null;
   private file: Promise<unknown> = Promise.resolve();
 

@@ -23,6 +23,8 @@ export class ErreurService extends Error {
  */
 export interface DataService {
   readonly mode: 'demo' | 'supabase';
+  /** De quoi essayer l'application. Toujours null en production. */
+  readonly demonstration: { email: string; motDePasse: string; code: string } | null;
 
   // Élève et enseignant : aucun compte
   concours(): Promise<Concours>;

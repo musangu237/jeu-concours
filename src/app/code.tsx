@@ -37,7 +37,7 @@ export default function Code() {
       />
       <Erreur texte={erreur} />
       <Bouton titre="Retrouver" icone="chercher" bloque={code.length < 8} occupe={occupe} onPress={chercher} />
-      {service.mode === 'demo' ? <Avis>Démonstration : essaie le code 4829 1373.</Avis> : null}
+      {service.demonstration ? <Avis>Démonstration : essaie le code {afficherCode(service.demonstration.code)}.</Avis> : null}
     </Ecran>
   );
 }

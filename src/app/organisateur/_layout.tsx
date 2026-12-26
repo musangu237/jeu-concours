@@ -44,7 +44,7 @@ function Connexion({ entrer }: { entrer: () => void }) {
       <Champ titre="Mot de passe" value={motDePasse} onChangeText={setMotDePasse} secureTextEntry autoCapitalize="none" autoComplete="current-password" onSubmitEditing={connecter} />
       <Erreur texte={erreur} />
       <Bouton titre="Se connecter" occupe={occupe} bloque={!email || !motDePasse} onPress={connecter} />
-      {service.mode === 'demo' ? <Avis>{'Démonstration\nE-mail : demo@exemple.cm\nMot de passe : demo2026'}</Avis> : null}
+      {service.demonstration ? <Avis>{`Démonstration\nE-mail : ${service.demonstration.email}\nMot de passe : ${service.demonstration.motDePasse}`}</Avis> : null}
     </Ecran>
   );
 }

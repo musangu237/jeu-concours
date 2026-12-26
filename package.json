@@ -45,7 +45,9 @@
     "lint": "expo lint",
     "types": "tsc --noEmit",
     "test": "tsx --test tests/*.test.ts",
-    "controle": "npm run types && npm run lint && npm test"
+    "controle": "npm run types && npm run lint && npm test",
+    "demo": "node outils/lancer-demo.cjs",
+    "scenes": "npm run demo -- --construire && node outils/scenes/jouer.cjs"
   },
   "private": true
 }

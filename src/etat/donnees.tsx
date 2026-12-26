@@ -46,7 +46,9 @@ export function FournisseurDonnees({ children }: { children: ReactNode }) {
       if (n !== numero.current) return; // une demande plus récente est partie
       const nouveau = { concours, eleves, decalage: Date.parse(concours.heureServeur) - Date.now() };
       setM(nouveau);
-      ecrireObjet(CLE, nouveau).catch(() => undefined);
+      // Dans un navigateur, l'adresse « blob: » d'une image meurt avec la page : on ne la garde pas.
+      const durables = eleves.map((e) => (e.vignette?.startsWith('blob:') ? { ...e, vignette: null } : e));
+      ecrireObjet(CLE, { ...nouveau, eleves: durables }).catch(() => undefined);
     } catch {
       // Sans réseau, on garde les dernières données connues.
     }

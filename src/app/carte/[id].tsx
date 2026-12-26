@@ -78,7 +78,7 @@ function EnRoute({ dossier: d, autre }: { dossier: DossierEnAttente; autre: () =
       <View style={{ alignItems: 'center', gap: 10 }}>
         <PhotoEleve id={d.id} uri={null} prenom={d.identite.prenom} nom={d.identite.nom} taille={132} />
         <Titre centre>{d.identite.prenom}</Titre>
-        <Statut statut="a_envoyer" />
+        <View style={{ alignSelf: 'center' }}><Statut statut="a_envoyer" /></View>
       </View>
       {d.erreur ? <Avis genre="erreur">{d.erreur}</Avis> : <Avis>Le dossier est gardé sur ce téléphone. Il partira tout seul avec le réseau. Le code apparaîtra ici.</Avis>}
       <Bouton titre="Inscrire un autre élève" icone="plus" onPress={autre} />
