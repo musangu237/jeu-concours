@@ -13,11 +13,17 @@ Pas encore vérifié, car il faut un vrai téléphone (phase 2) :
 - appareil photo, enregistrement de la carte dans la galerie, zoom à deux doigts, partage des fichiers Excel, ouverture de WhatsApp.
 
 En attente de l'utilisateur :
-- son accord pour la phase 2 ;
 - dans les réglages : nom du concours, lots, règlement, dates, classes, nom et WhatsApp de l'organisateur.
 
-Attention pour la phase 2 : le nom et l'identifiant de l'APK de test demandent un `app.config.ts`.
+## Phase 2 : l'APK de test — en cours
 
-## Phase 2 : l'APK de test — à faire
+Fait :
+- `eas.json` (profils `preview` et `production`, chacun un APK) et `app.config.ts` (nom et identifiant de test).
+- Configuration native des deux variantes générée et relue. Le compte de démonstration est absent de la version de production.
+
+Reste :
+- compte Expo de l'utilisateur, `eas init` (écrit l'identifiant du projet dans `app.json`), puis le build `preview` ;
+- essai sur un vrai téléphone, puis « APK validé » ou corrections.
+
 ## Phase 3 : la base Supabase — à faire, après « APK validé »
 ## Phase 4 : PRODUCTION.md — à faire

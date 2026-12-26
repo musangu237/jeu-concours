@@ -47,7 +47,8 @@
     "test": "tsx --test tests/*.test.ts",
     "controle": "npm run types && npm run lint && npm test",
     "demo": "node outils/lancer-demo.cjs",
-    "scenes": "npm run demo -- --construire && node outils/scenes/jouer.cjs"
+    "scenes": "npm run demo -- --construire && node outils/scenes/jouer.cjs",
+    "apk-test": "npm run controle && npx eas-cli@28 build --platform android --profile preview"
   },
   "private": true
 }

@@ -23,6 +23,7 @@ Pour tout remettre à zéro : `F12`, onglet Application, Stockage, « Effacer le
 | --- | --- |
 | `npm run demo` | Ouvre la démonstration dans le navigateur |
 | `npm run controle` | Vérifie les types, le style du code et les règles (tests) |
+| `npm run apk-test` | Vérifie tout, puis lance la fabrication de l'APK de test. S'arrête si un contrôle échoue |
 | `npm run scenes` | Joue les 4 scènes du cahier des charges et fait des captures (demande Playwright) |
 
 ## Organisation
@@ -59,6 +60,11 @@ Pour tout remettre à zéro : `F12`, onglet Application, Stockage, « Effacer le
 - Les fichiers Excel gardent les zéros du début et le « + » des numéros. Un nom qui commence par `=` ne devient pas une formule.
 - Pour un APK léger, il n'y a ni bibliothèque d'animation, ni bibliothèque de gestes : le zoom est écrit dans le projet.
 - Dans le navigateur, toute l'application se charge d'un coup : la page ouverte continue de marcher sans réseau.
+
+**Fabrication de l'APK**
+- `app.json` décrit la vraie application. `app.config.ts` change seulement le nom et l'identifiant de l'APK de test : « Concours TEST » s'installe à côté de la vraie application.
+- `eas.json` a deux profils. `preview` donne l'APK de test (mode `demo`). `production` donne la vraie application (mode `supabase`), avec un numéro de version automatique.
+- L'offre gratuite d'Expo est limitée à 15 builds Android par mois.
 
 **Démonstration**
 - Le quiz ouvre 15 minutes après la première ouverture, pour voir le compte à rebours. « Ouvrir le quiz maintenant » est dans les réglages.
