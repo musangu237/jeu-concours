@@ -21,8 +21,10 @@ Fait :
 - `eas.json` (profils `preview` et `production`, chacun un APK) et `app.config.ts` (nom et identifiant de test).
 - Configuration native des deux variantes générée et relue. Le compte de démonstration est absent de la version de production.
 
+- Projet Expo `@musangu237/jeu-concours` créé. Clé de signature de test gardée par Expo.
+- Premier APK de test réussi le 26/12/2026 (build 4dce0327, version 1.0.0). Le lien marche jusqu'au 09/01/2027. 1 build utilisé sur 15 en décembre.
+
 Reste :
-- compte Expo de l'utilisateur, `eas init` (écrit l'identifiant du projet dans `app.json`), puis le build `preview` ;
 - essai sur un vrai téléphone, puis « APK validé » ou corrections.
 
 ## Phase 3 : la base Supabase — à faire, après « APK validé »
