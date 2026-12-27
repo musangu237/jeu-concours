@@ -31,7 +31,7 @@ function Edition({ c }: { c: Concours }) {
   const { occupe, lancer } = useAction();
   const demander = useDialogue();
   const [f, setF] = useState(() => ({
-    nom: c.nom, lots: c.lots, reglement: c.reglement, organisateurNom: c.organisateurNom, places: String(c.places),
+    nom: c.nom, lots: c.lots, prime: c.prime ? String(c.prime) : '', reglement: c.reglement, organisateurNom: c.organisateurNom, places: String(c.places),
     finInscriptions: c.finInscriptions ? ecrireDate(c.finInscriptions) : '',
     quizDebut: c.quizDebut ? ecrireDate(c.quizDebut) : '',
     quizFin: c.quizFin ? ecrireDate(c.quizFin) : '',
@@ -54,13 +54,15 @@ function Edition({ c }: { c: Concours }) {
     if (whatsapp === null) return setSouci('Vérifie le numéro WhatsApp.');
     const places = Number(f.places);
     if (!Number.isInteger(places) || places < 1 || places > 1000) return setSouci('Le nombre de places va de 1 à 1 000.');
+    const prime = f.prime.trim() ? Number(f.prime.replace(/\s/g, '')) : null;
+    if (prime !== null && !(Number.isInteger(prime) && prime > 0)) return setSouci('Écris la somme en chiffres, sans virgule.');
     if (!propre(f.nom)) return setSouci('Écris le nom du concours.');
     const liste: ClasseConcours[] = NIVEAUX.flatMap((n) => classes[n.cle].split(',').map(propre).filter(Boolean).map((nom) => ({ nom, niveau: n.cle })));
     if (!liste.length) return setSouci('Écris au moins une classe.');
     if (new Set(liste.map((x) => normaliser(x.nom))).size < liste.length) return setSouci('Une classe est écrite deux fois.');
     if (f.resultatsPublies && !c.resultatsPublies && !(await demander({ titre: 'Publier les résultats ?', texte: 'Chaque élève verra son score et son rang. Le classement sera visible par tous.', oui: 'Publier' }))) return;
     const r: Reglages = {
-      nom: propre(f.nom), lots: f.lots.trim(), reglement: f.reglement.trim(), organisateurNom: propre(f.organisateurNom), organisateurWhatsapp: whatsapp,
+      nom: propre(f.nom), lots: f.lots.trim(), prime, reglement: f.reglement.trim(), organisateurNom: propre(f.organisateurNom), organisateurWhatsapp: whatsapp,
       ...dates, places, classes: liste, inscriptionsOuvertes: f.inscriptionsOuvertes, resultatsPublies: f.resultatsPublies,
     };
     if (await lancer('garder', () => service.modifierReglages(r))) {
@@ -81,6 +83,7 @@ function Edition({ c }: { c: Concours }) {
       <Texte poids="demi">Classes, séparées par des virgules</Texte>
       {NIVEAUX.map((n) => <Champ key={n.cle} titre={n.nom} value={classes[n.cle]} onChangeText={(t) => setClasses((a) => ({ ...a, [n.cle]: t }))} autoCorrect={false} />)}
       <Champ titre="Lots" value={f.lots} onChangeText={(lots) => changer({ lots })} multiline />
+      <Champ titre="Somme à gagner, en FCFA (vide : pas encore décidée)" value={f.prime} onChangeText={(prime) => changer({ prime })} keyboardType="number-pad" maxLength={11} />
       <Champ titre="Règlement" value={f.reglement} onChangeText={(reglement) => changer({ reglement })} multiline style={{ minHeight: 220 }} />
       <Champ titre="Nom de l'organisateur" value={f.organisateurNom} onChangeText={(organisateurNom) => changer({ organisateurNom })} maxLength={80} />
       <ChampNumero titre="WhatsApp de l'organisateur" valeur={numero} surChange={setNumero} />

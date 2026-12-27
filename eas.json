@@ -6,15 +6,25 @@
   "build": {
     "preview": {
       "distribution": "internal",
-      "android": { "buildType": "apk" },
-      "env": { "APP_VARIANTE": "test", "EXPO_PUBLIC_DATA_MODE": "demo" }
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "APP_VARIANTE": "test",
+        "EXPO_PUBLIC_DATA_MODE": "demo"
+      },
+      "autoIncrement": true
     },
     "production": {
       "distribution": "internal",
       "environment": "production",
       "autoIncrement": true,
-      "android": { "buildType": "apk" },
-      "env": { "EXPO_PUBLIC_DATA_MODE": "supabase" }
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_DATA_MODE": "supabase"
+      }
     }
   }
 }

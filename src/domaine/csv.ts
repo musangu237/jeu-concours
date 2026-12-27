@@ -1,5 +1,6 @@
-import { NIVEAUX, STATUTS, type LigneExport, type Niveau, type Question } from './types';
-import { ecrireDate } from './dates';
+import { NIVEAUX, STATUTS, type ClasseConcours, type LigneExport, type Niveau, type Question } from './types';
+import { ASSIDUITES, PRESENCES, joursDeClasse, resumer, type Cours } from './cours';
+import { ecrireDate, jourCourt } from './dates';
 import { normaliser, propre } from './texte';
 
 const entreGuillemets = (t: string) => (/[";\r\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t);
@@ -42,6 +43,39 @@ export function csvResultats(lignes: LigneExport[]): string {
         texteSur(c.classe), nombre(c.resultat!.score), nombre(c.resultat!.total), nombre(Math.round(c.resultat!.dureeMs / 1000)),
         texteForce(c.code), texteForce(c.whatsapp),
       ]),
+  ]);
+}
+
+const parClasse = (c: Cours, classes: ClasseConcours[]) => {
+  const rang = (nom: string) => classes.findIndex((x) => x.nom === nom);
+  return [...c.eleves].sort((a, b) => rang(a.classe) - rang(b.classe) || normaliser(a.nom).localeCompare(normaliser(b.nom)));
+};
+
+/** Une ligne par élève, avec ses totaux. */
+export function csvCours(c: Cours, classes: ClasseConcours[]): string {
+  const jours = new Map(classes.map((x) => [x.nom, joursDeClasse(c, x.nom).length]));
+  return fichier([
+    ['Nom', 'Classe', 'Niveau', 'Établissement', 'Fille ou garçon', 'Tuteur', 'Jours de cours de la classe', 'Présent', 'Retard', 'Absent', 'Non noté', 'Présence (%)', 'Assiduité (1 à 3)', 'Moyenne des notes'],
+    ...parClasse(c, classes).map((e) => {
+      const r = resumer(c.suivis[e.id], jours.get(e.classe) ?? 0);
+      return [
+        texteSur(e.nom), texteSur(e.classe), nomNiveau(classes.find((x) => x.nom === e.classe)?.niveau ?? null), texteSur(e.etablissement),
+        e.sexe === 'F' ? 'Fille' : e.sexe === 'G' ? 'Garçon' : '', texteForce(e.tuteur),
+        ...[r.joursClasse, r.presents, r.retards, r.absents, r.nonNotes].map(nombre),
+        nombre(r.joursClasse ? Math.round((100 * (r.presents + r.retards)) / r.joursClasse) : null), nombre(r.assiduite), nombre(r.moyenne),
+      ];
+    }),
+  ]);
+}
+
+/** Une ligne par élève et par jour. */
+export function csvCoursJours(c: Cours, classes: ClasseConcours[]): string {
+  return fichier([
+    ['Jour', 'Nom', 'Classe', 'Présence', 'Assiduité', 'Note sur 20', 'Remarque', 'Noté par'],
+    ...parClasse(c, classes).flatMap((e) => Object.entries(c.suivis[e.id] ?? {}).sort(([a], [b]) => a.localeCompare(b)).map(([jour, s]) => [
+      jourCourt(jour), texteSur(e.nom), texteSur(e.classe), PRESENCES.find((p) => p.cle === s.presence)?.nom ?? '',
+      ASSIDUITES.find((a) => a.cle === s.assiduite)?.nom ?? '', nombre(s.note), texteSur(s.remarque), texteSur(s.par),
+    ])),
   ]);
 }
 

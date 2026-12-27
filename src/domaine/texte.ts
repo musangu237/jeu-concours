@@ -24,3 +24,5 @@ export const afficherCode = (code: string) => `${code.slice(0, 4)} ${code.slice(
 export const lireCode = (saisie: string) => saisie.replace(/\D/g, '').slice(0, 8);
 
 export const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? 's' : ''}`;
+
+export const sommeLisible = (n: number) => `${String(n).replace(/\B(?=(\d{3})+$)/g, '\u00a0')}\u00a0FCFA`;

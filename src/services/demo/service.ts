@@ -1,3 +1,5 @@
+import { appliquer, verifierChangement, type ChangementCours, type Cours } from '@/domaine/cours';
+import { jourDe } from '@/domaine/dates';
 import { DUREE_QUIZ, NB_QUESTIONS, classer, etatQuiz, inscriptionsPossibles, melanger, niveauDe } from '@/domaine/quiz';
 import { cleEleve, initiale, normaliser } from '@/domaine/texte';
 import type {
@@ -5,7 +7,7 @@ import type {
   Niveau, NouveauDossier, Question, Reglages, Resultat, ResumeCandidat, SessionQuiz, TableauDeBord,
 } from '@/domaine/types';
 import { ErreurService, type DataService } from '../contrat';
-import { CODE_DEMO, COMPTE_DEMO, baseDepart, type BaseDemo, type CandidatDemo } from './donnees';
+import { CODE_COURS, CODE_DEMO, COMPTE_DEMO, baseDepart, completer, type BaseDemo, type CandidatDemo } from './donnees';
 
 const CLE = 'demo:base';
 const MAX_CODES_FAUX = 5;
@@ -34,7 +36,7 @@ const cleImage = (id: string, type: keyof ImagesDossier) => `serveur-${id}-${typ
 /** Tout reste sur ce téléphone. Les règles sont celles que la base devra suivre en phase 3. */
 export class ServiceDemo implements DataService {
   readonly mode = 'demo' as const;
-  readonly demonstration = { ...COMPTE_DEMO, code: CODE_DEMO };
+  readonly demonstration = { ...COMPTE_DEMO, code: CODE_DEMO, codeCours: CODE_COURS };
   private base: BaseDemo | null = null;
   private file: Promise<unknown> = Promise.resolve();
 
@@ -45,7 +47,7 @@ export class ServiceDemo implements DataService {
     const suite = this.file.then(async () => {
       if (!this.base) {
         const texte = await this.o.lire(CLE);
-        this.base = texte ? (JSON.parse(texte) as BaseDemo) : baseDepart(this.o.maintenant());
+        this.base = texte ? completer(JSON.parse(texte) as BaseDemo, this.o.maintenant()) : baseDepart(this.o.maintenant());
         if (!texte) await this.o.ecrire(CLE, JSON.stringify(this.base));
       }
       const r = await action(this.base);
@@ -185,27 +187,66 @@ export class ServiceDemo implements DataService {
 
   async retrouver(code: string): Promise<EleveVue> {
     await this.exigerReseau();
+    return this.essayerCode(8, (b) => b.candidats.find((x) => x.code === code), (b, c) => {
+      if (!b.acces.includes(c.id)) b.acces.push(c.id);
+      return this.vue(b, c);
+    });
+  }
+
+  private async essayerCode<T, R>(chiffres: number, chercher: (b: BaseDemo) => T | undefined, trouve: (b: BaseDemo, x: T) => R | Promise<R>): Promise<R> {
     // Le compteur de codes faux doit être gardé : on lance donc l'erreur après l'enregistrement.
-    const r = await this.seul(async (b): Promise<EleveVue | ErreurService> => {
+    const r = await this.seul(async (b): Promise<{ bon: R } | ErreurService> => {
       const attente = b.codesFaux.jusqua - this.o.maintenant();
       if (attente > 0)
         return new ErreurService('attendre', `Trop de codes faux. Réessaie dans ${Math.ceil(attente / 60_000)} min.`);
-      const c = b.candidats.find((x) => x.code === code);
-      if (!c) {
+      const x = chercher(b);
+      if (x === undefined) {
         const nombre = b.codesFaux.nombre + 1;
         if (nombre >= MAX_CODES_FAUX) {
           b.codesFaux = { nombre: 0, jusqua: this.o.maintenant() + ATTENTE_CODES };
           return new ErreurService('attendre', 'Trop de codes faux. Réessaie dans 15 min.');
         }
         b.codesFaux = { nombre, jusqua: 0 };
-        return new ErreurService('introuvable', 'Ce code est faux. Vérifie les 8 chiffres.');
+        return new ErreurService('introuvable', `Ce code est faux. Vérifie les ${chiffres} chiffres.`);
       }
       b.codesFaux = { nombre: 0, jusqua: 0 };
-      if (!b.acces.includes(c.id)) b.acces.push(c.id);
-      return this.vue(b, c);
+      return { bon: await trouve(b, x) };
     });
     if (r instanceof ErreurService) throw r;
-    return r;
+    return r.bon;
+  }
+
+  // --- Cours de remise à niveau ---
+
+  async rejoindreCours(code: string) {
+    await this.exigerReseau();
+    return this.essayerCode(6, (b) => (b.codeCours === code ? code : undefined), (b, c) => void (b.accesCours = c));
+  }
+
+  private enseignantDesCours(b: BaseDemo) {
+    if (b.accesCours !== b.codeCours) throw new ErreurService('acces', "Entre le code des enseignants, donné par l'organisateur.");
+  }
+
+  async cours(): Promise<Cours> {
+    await this.exigerReseau();
+    return this.lecture((b) => {
+      this.enseignantDesCours(b);
+      return b.cours;
+    });
+  }
+
+  async enregistrerCours(changements: ChangementCours[]) {
+    await this.exigerReseau();
+    return this.seul((b) => {
+      this.enseignantDesCours(b);
+      const refus: { id: string; message: string }[] = [];
+      for (const x of changements) {
+        const message = verifierChangement(x, b.reglages.classes.map((c) => c.nom), jourDe(this.o.maintenant()));
+        if (message) refus.push({ id: x.id, message });
+        else b.cours = appliquer(b.cours, x);
+      }
+      return { refus };
+    });
   }
 
   async corriger(id: string, x: Correction): Promise<EleveVue> {
@@ -440,7 +481,21 @@ export class ServiceDemo implements DataService {
         throw new ErreurService('donnees', 'Le nombre de places va de 1 à 1 000.');
       const perdue = b.candidats.find((c) => !niveauDe(r.classes, c.classe));
       if (perdue) throw new ErreurService('donnees', `La classe ${perdue.classe} a déjà des candidats. Garde-la.`);
+      const eleve = b.cours.eleves.find((e) => !niveauDe(r.classes, e.classe));
+      if (eleve) throw new ErreurService('donnees', `La classe ${eleve.classe} a des élèves aux cours. Garde-la.`);
+      if (r.prime !== null && !(Number.isInteger(r.prime) && r.prime > 0)) throw new ErreurService('donnees', 'Écris la somme en chiffres.');
       b.reglages = { ...r };
+    });
+  }
+
+  coursOrganisateur() {
+    return this.admin((b) => ({ cours: b.cours, code: b.codeCours }), false);
+  }
+
+  changerCodeCours(code: string) {
+    return this.admin((b) => {
+      if (!/^\d{6}$/.test(code)) throw new ErreurService('donnees', 'Le code a 6 chiffres.');
+      b.codeCours = code;
     });
   }
 

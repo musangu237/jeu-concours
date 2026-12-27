@@ -13,7 +13,7 @@ npm run demo
 
 La page s'ouvre dans le navigateur. Pour la voir comme sur un téléphone : `F12`, puis `Ctrl + Maj + M`.
 
-Tout est inventé et reste dans ce navigateur. Organisateur : `demo@exemple.cm`, mot de passe `demo2026`. Code d'élève à essayer : `4829 1373`.
+Tout est inventé et reste dans ce navigateur. Organisateur : `demo@exemple.cm`, mot de passe `demo2026`. Code d'élève à essayer : `4829 1373`. Code des enseignants pour les cours : `246810`.
 
 Pour tout remettre à zéro : `F12`, onglet Application, Stockage, « Effacer les données du site ».
 
@@ -24,7 +24,7 @@ Pour tout remettre à zéro : `F12`, onglet Application, Stockage, « Effacer le
 | `npm run demo` | Ouvre la démonstration dans le navigateur |
 | `npm run controle` | Vérifie les types, le style du code et les règles (tests) |
 | `npm run apk-test` | Vérifie tout, puis lance la fabrication de l'APK de test. S'arrête si un contrôle échoue |
-| `npm run scenes` | Joue les 4 scènes du cahier des charges et fait des captures (demande Playwright) |
+| `npm run scenes` | Joue les scènes du cahier des charges et des cours et fait des captures (demande Playwright) |
 
 ## Organisation
 
@@ -47,6 +47,17 @@ Pour tout remettre à zéro : `F12`, onglet Application, Stockage, « Effacer le
 **Correction**
 - L'organisateur choisit un ou plusieurs éléments : photo, bulletin, nom, établissement et classe, numéros. Les anciens numéros ne sont jamais affichés.
 - Une correction demande du réseau.
+
+**Cours de remise à niveau**
+- Les enseignants entrent une seule fois un code à 6 chiffres, donné par l'organisateur. Un nouveau code ferme l'accès de l'ancien.
+- Un élève des cours, c'est un nom et une classe. Pas de photo ni de bulletin : cette liste est séparée des dossiers du concours. Fille ou garçon et numéro du tuteur sont facultatifs.
+- On ajoute une classe en écrivant un nom par ligne, ou en collant une liste.
+- Deux façons de noter : l'appel de toute la classe pour un jour, ou plusieurs jours d'un coup pour un élève. Les jours passés sont ouverts, les jours à venir sont bloqués.
+- Pour chaque jour : présent, retard ou absent. Assiduité, note sur 20 et remarque sont facultatives.
+- Un jour où l'enseignant a oublié un élève est compté « non noté », pas « absent ».
+- Tout marche sans réseau et part tout seul ensuite. Si deux enseignants notent le même élève pour le même jour, le dernier envoi compte.
+- L'application ne classe pas encore les élèves : la règle de sélection sera choisie à la fin des cours, avec les deux fichiers Excel.
+- La somme à gagner s'écrit dans les réglages. Vide : « elle sera bientôt annoncée ».
 
 **Quiz**
 - Il faut au moins 20 questions par niveau. Sinon le quiz ne démarre pas, et le tableau de bord prévient.

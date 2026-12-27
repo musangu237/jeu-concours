@@ -28,6 +28,7 @@ export default function Accueil() {
       <View style={{ gap: 12 }}>
         <Bouton titre="Je m'inscris" icone="eleve" onPress={() => router.push('/inscription')} />
         <Bouton titre="J'inscris mes élèves" icone="groupe" onPress={() => router.push('/enseignant')} />
+        <Bouton titre="Cours de remise à niveau" icone="calendrier" onPress={() => router.push('/cours')} />
         <Bouton titre="J'ai déjà un code" icone="code" genre="clair" onPress={() => router.push('/code')} />
         {concours?.resultatsPublies ? <Bouton titre="Voir les résultats" icone="medaille" genre="clair" onPress={() => router.push('/resultats')} /> : null}
       </View>

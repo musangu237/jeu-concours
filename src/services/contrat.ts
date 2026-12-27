@@ -1,3 +1,4 @@
+import type { ChangementCours, Cours } from '@/domaine/cours';
 import type {
   Candidat, Concours, Correction, Decision, EleveVue, Filtres, LigneClassement, LigneExport, Niveau,
   NouveauDossier, Question, Reglages, ResumeCandidat, SessionQuiz, TableauDeBord,
@@ -7,6 +8,7 @@ export type CodeErreur =
   | 'reseau' // on réessaiera
   | 'complet' | 'ferme' // plus de place, inscriptions fermées
   | 'introuvable' | 'attendre' // code faux, trop de codes faux
+  | 'acces' // il faut le code des enseignants
   | 'quiz' | 'identifiants' | 'session' | 'donnees';
 
 /** Seule erreur que les services lancent. Le message est écrit pour l'utilisateur. */
@@ -24,7 +26,7 @@ export class ErreurService extends Error {
 export interface DataService {
   readonly mode: 'demo' | 'supabase';
   /** De quoi essayer l'application. Toujours null en production. */
-  readonly demonstration: { email: string; motDePasse: string; code: string } | null;
+  readonly demonstration: { email: string; motDePasse: string; code: string; codeCours: string } | null;
 
   // Élève et enseignant : aucun compte
   concours(): Promise<Concours>;
@@ -40,6 +42,12 @@ export interface DataService {
   enregistrerReponses(id: string, reponses: Record<string, string>): Promise<void>;
   terminerQuiz(id: string, reponses: Record<string, string>): Promise<void>;
   classement(niveau: Niveau): Promise<LigneClassement[]>;
+
+  // Cours de remise à niveau : les enseignants entrent une seule fois le code donné par l'organisateur
+  rejoindreCours(code: string): Promise<void>;
+  cours(): Promise<Cours>;
+  /** Un changement refusé ne bloque pas les autres. */
+  enregistrerCours(changements: ChangementCours[]): Promise<{ refus: { id: string; message: string }[] }>;
 
   // Organisateur
   connecter(email: string, motDePasse: string): Promise<void>;
@@ -57,4 +65,7 @@ export interface DataService {
   importerQuestions(liste: Omit<Question, 'id'>[]): Promise<number>;
   modifierReglages(r: Reglages): Promise<void>;
   exporter(): Promise<LigneExport[]>;
+  coursOrganisateur(): Promise<{ cours: Cours; code: string }>;
+  /** Un nouveau code ferme l'accès des téléphones qui avaient l'ancien. */
+  changerCodeCours(code: string): Promise<void>;
 }

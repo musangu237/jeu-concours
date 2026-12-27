@@ -6,9 +6,14 @@ import { images } from '@/plateforme/images';
 import { ecouterReseau, enLigne as testerReseau } from '@/plateforme/reseau';
 import { ecrire, ecrireObjet, lire, lireObjet } from '@/plateforme/stockage';
 import { service } from '@/services';
+import { FileCours } from './file-cours';
 import { FileAttente, type DossierEnAttente } from './file-attente';
 
 export const file = new FileAttente({ lire, ecrire, images, service, uuid, enLigne: testerReseau, maintenant: () => Date.now() });
+
+export const fileCours = new FileCours({ lire, ecrire, service, uuid, enLigne: testerReseau });
+
+export const useCours = () => useSyncExternalStore(fileCours.ecouter, fileCours.lire, fileCours.lire);
 
 type Donnees = {
   pret: boolean;
@@ -55,7 +60,10 @@ export function FournisseurDonnees({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    const synchroniser = () => void file.envoyer().then(actualiser, actualiser);
+    const synchroniser = () => {
+      void file.envoyer().then(actualiser, actualiser);
+      void fileCours.synchroniser();
+    };
     const finReception = file.surReception((e) => {
       numero.current++; // une ancienne réponse ne doit pas effacer ce nouvel élève
       setM((x) => ({ ...x, eleves: [...x.eleves.filter((y) => y.id !== e.id), e] }));
@@ -66,12 +74,12 @@ export function FournisseurDonnees({ children }: { children: ReactNode }) {
     });
     const etatApp = AppState.addEventListener('change', (e) => e === 'active' && synchroniser());
     // Filet de sécurité si le téléphone n'annonce pas le retour du réseau.
-    const minuterie = setInterval(() => file.lire().some((d) => !d.erreur) && synchroniser(), 30_000);
+    const minuterie = setInterval(() => (file.lire().some((d) => !d.erreur) || fileCours.lire().aEnvoyer) && synchroniser(), 30_000);
     (async () => {
       setEnLigne(await testerReseau());
       const memoire = await lireObjet<Memoire>(CLE);
       if (memoire) setM(memoire);
-      await file.charger().catch(() => undefined);
+      await Promise.all([file.charger(), fileCours.charger()]).catch(() => undefined);
       if (service.mode === 'demo') await actualiser();
       setPret(true);
       synchroniser();

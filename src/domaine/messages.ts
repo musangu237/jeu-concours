@@ -13,3 +13,6 @@ export const messageCorrection = (concours: string, e: Eleve, motif: string) =>
 
 export const messageEffacement = (concours: string) =>
   `Bonjour. Je demande l'effacement de mes données du concours « ${concours} ». Code du candidat : `;
+
+export const messageCodeCours = (concours: string, code: string) =>
+  `Bonjour. ${concours} : voici le code des enseignants pour les cours de remise à niveau : ${code}\nOuvrez l'application, touchez « Cours de remise à niveau », puis entrez ce code. Ne le donnez pas aux élèves.`;

@@ -1,4 +1,6 @@
 import { CLASSES } from '@/domaine/classes';
+import type { Cours, Suivi } from '@/domaine/cours';
+import { jourDe, plusJours } from '@/domaine/dates';
 import type { Element, Enseignant, Identite, Question, Reglages, Statut } from '@/domaine/types';
 import { questionsExemple } from './questions';
 
@@ -35,10 +37,45 @@ export type BaseDemo = {
   acces: string[];
   codesFaux: { nombre: number; jusqua: number };
   connecte: boolean;
+  cours: Cours;
+  codeCours: string;
+  /** Le code entré sur ce téléphone. */
+  accesCours: string | null;
 };
 
 export const COMPTE_DEMO = { email: 'demo@exemple.cm', motDePasse: 'demo2026' };
 export const CODE_DEMO = '48291373';
+export const CODE_COURS = '246810';
+
+const LOTS = "Premier ou première du lycée : une somme d'argent et une formation en IA.\n\n10 autres élèves : une formation en IA.";
+
+/** Huit élèves inventés et cinq jours de cours déjà passés. */
+function coursExemple(maintenant: number): Cours {
+  const noms: [string, string, 'F' | 'G'][] = [
+    ['Exemple-Abbo Aïcha', '1re', 'F'], ['Exemple-Bouba Idriss', '1re', 'G'], ['Exemple-Garga Salomé', '1re', 'F'], ['Exemple-Hamza Moïse', '1re', 'G'],
+    ['Exemple-Djara Nadia', 'Tle', 'F'], ['Exemple-Koulagna Paul', 'Tle', 'G'], ['Exemple-Nana Ruth', 'Tle', 'F'], ['Exemple-Yaya Omar', 'Tle', 'G'],
+  ];
+  const eleves = noms.map(([nom, classe, sexe], i) => ({ id: `exemple-cours-${i + 1}`, nom, classe, sexe, etablissement: 'Lycée Exemple C', tuteur: '' }));
+  const suivis: Cours['suivis'] = {};
+  eleves.forEach((e, i) => {
+    suivis[e.id] = Object.fromEntries([5, 4, 3, 2, 1].map((n): [string, Suivi] => {
+      const presence = (i * 3 + n) % 7 === 0 ? 'absent' : (i + n) % 6 === 0 ? 'retard' : 'present';
+      return [plusJours(jourDe(maintenant), -n), {
+        presence, assiduite: presence === 'absent' ? null : (['tres_bien', 'bien', 'faible'] as const)[(i + n) % 3],
+        note: n === 1 && presence !== 'absent' ? 9 + ((i * 5) % 9) : null, remarque: '', par: 'M. Exemple-Nji',
+      }];
+    }));
+  });
+  return { eleves, suivis };
+}
+
+/** Un téléphone qui a déjà la première version de test garde ses données. */
+export function completer(b: BaseDemo, maintenant: number): BaseDemo {
+  if (!b.cours) Object.assign(b, { cours: coursExemple(maintenant), codeCours: CODE_COURS, accesCours: null });
+  if (b.reglages.prime === undefined) b.reglages.prime = null;
+  if (b.reglages.lots.startsWith('EXEMPLE')) b.reglages.lots = LOTS;
+  return b;
+}
 
 
 const ELEVES: [prenom: string, nom: string, classe: string][] = [
@@ -94,7 +131,8 @@ export function baseDepart(maintenant: number): BaseDemo {
     version: 1,
     reglages: {
       nom: 'Jeu Concours EXEMPLE',
-      lots: 'EXEMPLE : écris ici les lots à gagner.',
+      lots: LOTS,
+      prime: null,
       reglement:
         "EXEMPLE : écris ici le règlement du concours.\n\n1. Un seul dossier par élève.\n2. Le quiz compte 20 questions. Il dure 10 minutes. Un seul essai.\n3. Le score décide du classement. En cas d'égalité, le plus rapide passe devant.",
       organisateurNom: "EXEMPLE : nom de l'organisateur",
@@ -111,5 +149,6 @@ export function baseDepart(maintenant: number): BaseDemo {
     candidats, questions, acces: [],
     codesFaux: { nombre: 0, jusqua: 0 },
     connecte: false,
+    cours: coursExemple(maintenant), codeCours: CODE_COURS, accesCours: null,
   };
 }

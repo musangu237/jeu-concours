@@ -53,6 +53,7 @@ export default function TableauDeBord() {
       {manque.length ? <Avis genre="erreur">{`Il faut au moins ${NB_QUESTIONS} questions : ${manque.map((n) => `${n.nom} (${t.questions[n.cle]})`).join(', ')}.`}</Avis> : null}
       <View style={{ gap: 12 }}>
         <Bouton titre="Candidats" icone="groupe" onPress={() => router.push('/organisateur/candidats')} />
+        <Bouton titre="Cours de remise à niveau" icone="calendrier" onPress={() => router.push('/organisateur/cours')} />
         <Bouton titre="Questions du quiz" icone="question" onPress={() => router.push('/organisateur/questions')} />
         <Bouton titre="Réglages" icone="reglages" onPress={() => router.push('/organisateur/reglages')} />
         <Bouton titre="Candidats pour Excel" icone="enregistrer" genre="clair" occupe={occupe === 'candidats'} onPress={() => exporter('candidats')} />

@@ -53,6 +53,8 @@ export type Correction = Partial<Identite> & Partial<ImagesDossier>;
 export type Reglages = {
   nom: string;
   lots: string;
+  /** Somme pour le premier ou la première du lycée, en FCFA. Null : pas encore décidée. */
+  prime: number | null;
   reglement: string;
   organisateurNom: string;
   organisateurWhatsapp: string;

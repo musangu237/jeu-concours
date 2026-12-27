@@ -376,6 +376,8 @@ const scenes = {
     assert.equal(b.candidats.find((c) => c.prenom === 'Hotel').moyenne, 14.5);
     return t;
   },
+
+  cours: () => require('./cours.cjs')(telephone),
 };
 
 (async () => {
