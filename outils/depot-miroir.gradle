@@ -8,6 +8,12 @@ def changer = { depots ->
   }
 }
 beforeSettings { s ->
+  // Le site des extensions Gradle renvoie lui aussi vers Maven Central : la copie passe en premier.
+  s.pluginManagement.repositories {
+    maven { url = miroir }
+    google()
+    gradlePluginPortal()
+  }
   changer(s.pluginManagement.repositories)
   changer(s.buildscript.repositories)
   changer(s.dependencyResolutionManagement.repositories)
