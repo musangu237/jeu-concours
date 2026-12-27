@@ -1,17 +1,7 @@
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 
-/** L'heure du serveur, mise à jour chaque seconde. */
-export function useMaintenant(decalage: number): number {
-  const [n, setN] = useState(() => Date.now());
-  useEffect(() => {
-    const t = setInterval(() => setN(Date.now()), 500);
-    return () => clearInterval(t);
-  }, []);
-  return n + decalage;
-}
-
-export const messageDe = (e: unknown) => (e instanceof Error && e.message ? e.message : 'Un problème est arrivé. Réessaie.');
+export const messageDe = (e: unknown) => (e instanceof Error && e.message ? e.message : 'Un problème est arrivé. Réessayez.');
 
 /** Charge des données à chaque retour sur la page. `charger` doit venir de useCallback. */
 export function useCharge<T>(charger: () => Promise<T>) {

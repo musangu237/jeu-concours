@@ -1,18 +1,18 @@
 {
   "expo": {
-    "name": "Jeu Concours",
+    "name": "Cours Enseignant",
     "slug": "jeu-concours",
-    "version": "1.1.0",
+    "version": "2.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "jeuconcours",
+    "scheme": "remiseaniveau",
     "userInterfaceStyle": "light",
     "platforms": [
       "android",
       "web"
     ],
     "android": {
-      "package": "com.musangu237.jeuconcours",
+      "package": "com.musangu237.cours.enseignant",
       "adaptiveIcon": {
         "backgroundColor": "#2DD4C5",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -21,50 +21,24 @@
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.VIBRATE",
-        "android.permission.RECORD_AUDIO",
-        "android.permission.READ_MEDIA_AUDIO",
-        "android.permission.READ_MEDIA_VIDEO",
-        "android.permission.READ_MEDIA_IMAGES",
-        "android.permission.READ_MEDIA_VISUAL_USER_SELECTED",
-        "android.permission.ACCESS_MEDIA_LOCATION"
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
       ],
       "allowBackup": false
     },
     "web": {
       "output": "single",
       "favicon": "./assets/images/favicon.png",
-      "name": "Jeu Concours",
+      "name": "Remise à niveau",
       "lang": "fr"
     },
     "plugins": [
-      [
-        "expo-router",
-        {
-          "asyncRoutes": false
-        }
-      ],
       [
         "expo-splash-screen",
         {
           "backgroundColor": "#FFFFFF",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 160
-        }
-      ],
-      [
-        "expo-image-picker",
-        {
-          "microphonePermission": false,
-          "cameraPermission": "L'appareil photo sert à prendre la photo de l'élève et du bulletin.",
-          "photosPermission": "La galerie sert à choisir la photo de l'élève et du bulletin."
-        }
-      ],
-      [
-        "expo-media-library",
-        {
-          "granularPermissions": [],
-          "savePhotosPermission": "Pour enregistrer la carte de candidat dans la galerie.",
-          "isAccessMediaLocationEnabled": false
         }
       ],
       [
@@ -84,13 +58,10 @@
       ]
     ],
     "experiments": {
-      "typedRoutes": true,
+      "typedRoutes": false,
       "reactCompiler": true
     },
     "extra": {
-      "router": {
-        "asyncRoutes": false
-      },
       "eas": {
         "projectId": "3a3ad47b-44b2-44da-9a46-141bff708741"
       }

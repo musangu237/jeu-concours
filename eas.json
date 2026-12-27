@@ -4,28 +4,57 @@
     "appVersionSource": "remote"
   },
   "build": {
-    "preview": {
+    "enseignant-test": {
       "distribution": "internal",
       "android": {
         "buildType": "apk"
       },
+      "autoIncrement": true,
       "env": {
-        "APP_VARIANTE": "test",
+        "EXPO_PUBLIC_APPLI": "enseignant",
         "EXPO_PUBLIC_DATA_MODE": "demo",
+        "EAS_BUILD_DISABLE_MAVEN_CACHE": "1",
+        "APP_VARIANTE": "test"
+      }
+    },
+    "admin-test": {
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      },
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_APPLI": "admin",
+        "EXPO_PUBLIC_DATA_MODE": "demo",
+        "EAS_BUILD_DISABLE_MAVEN_CACHE": "1",
+        "APP_VARIANTE": "test"
+      }
+    },
+    "enseignant": {
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      },
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_APPLI": "enseignant",
+        "EXPO_PUBLIC_DATA_MODE": "supabase",
         "EAS_BUILD_DISABLE_MAVEN_CACHE": "1"
       },
-      "autoIncrement": true
+      "environment": "production"
     },
-    "production": {
+    "admin": {
       "distribution": "internal",
-      "environment": "production",
-      "autoIncrement": true,
       "android": {
         "buildType": "apk"
       },
+      "autoIncrement": true,
       "env": {
-        "EXPO_PUBLIC_DATA_MODE": "supabase"
-      }
+        "EXPO_PUBLIC_APPLI": "admin",
+        "EXPO_PUBLIC_DATA_MODE": "supabase",
+        "EAS_BUILD_DISABLE_MAVEN_CACHE": "1"
+      },
+      "environment": "production"
     }
   }
 }

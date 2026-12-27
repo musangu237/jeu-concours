@@ -4,18 +4,14 @@
   "main": "expo-router/entry",
   "dependencies": {
     "@expo-google-fonts/lexend": "^0.4.1",
-    "@react-native-async-storage/async-storage": "^2.2.1",
+    "@react-native-async-storage/async-storage": "^2.2.0",
     "expo": "~58.1.5",
     "expo-build-properties": "~58.0.12",
     "expo-constants": "~58.0.16",
     "expo-crypto": "~58.0.9",
-    "expo-document-picker": "~58.0.5",
     "expo-file-system": "~58.0.18",
     "expo-font": "~58.0.12",
-    "expo-image-manipulator": "~58.0.16",
-    "expo-image-picker": "~58.0.10",
     "expo-linking": "~58.0.18",
-    "expo-media-library": "~58.0.15",
     "expo-network": "~58.0.6",
     "expo-router": "~58.1.2",
     "expo-sharing": "~58.0.25",
@@ -27,7 +23,6 @@
     "react-native-safe-area-context": "~5.11.1",
     "react-native-screens": "~4.31.0",
     "react-native-svg": "^15.16.0",
-    "react-native-view-shot": "^6.1.1",
     "react-native-web": "~0.21.4"
   },
   "devDependencies": {
@@ -39,16 +34,13 @@
     "typescript": "~6.0.3"
   },
   "scripts": {
-    "start": "expo start",
-    "android": "expo start --android",
-    "web": "expo start --web",
     "lint": "expo lint",
     "types": "tsc --noEmit",
     "test": "tsx --test tests/*.test.ts",
     "controle": "npm run types && npm run lint && npm test",
-    "demo": "node outils/lancer-demo.cjs",
-    "scenes": "npm run demo -- --construire && node outils/scenes/jouer.cjs",
-    "apk-test": "npm run controle && npx eas-cli@28 build --platform android --profile preview"
+    "scenes": "node outils/lancer.cjs enseignant --construire && node outils/lancer.cjs admin --construire && node outils/scenes/jouer.cjs",
+    "enseignant": "node outils/lancer.cjs enseignant",
+    "admin": "node outils/lancer.cjs admin"
   },
   "private": true
 }

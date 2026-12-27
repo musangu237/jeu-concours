@@ -1,5 +1,7 @@
 export const INDICATIF = '+237';
 
+export type Numero = { indicatif: string; numero: string };
+
 /** Met un numéro au format international (+237699001122), ou rend null s'il est faux. */
 export function versInternational(saisie: string, indicatif: string = INDICATIF): string | null {
   let brut = saisie.replace(/[^\d+]/g, '');
@@ -21,7 +23,3 @@ export function afficherTelephone(numero: string): string {
 }
 
 export const lienAppel = (numero: string) => `tel:${numero}`;
-
-/** Sans numéro, WhatsApp demande à qui envoyer. */
-export const lienWhatsApp = (texte: string, numero = '') =>
-  `https://wa.me/${numero.replace(/\D/g, '')}?text=${encodeURIComponent(texte)}`;

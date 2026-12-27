@@ -1,396 +1,238 @@
-// Joue les scènes du cahier des charges dans un navigateur, avec des élèves inventés.
-// Usage : npm run scenes   (demande Playwright). Captures dans outils/scenes/.sortie
+// Joue les deux applications dans un navigateur, avec des élèves inventés. Captures dans outils/scenes/.sortie
+// Usage : npm run scenes   (demande Playwright)
 const { chromium } = require('playwright');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const assert = require('node:assert/strict');
 
-const DIST = path.join(__dirname, '../../dist/demo');
 const SORTIE = path.join(__dirname, '.sortie');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.ttf': 'font/ttf', '.png': 'image/png', '.ico': 'image/x-icon' };
 fs.rmSync(SORTIE, { recursive: true, force: true });
 fs.mkdirSync(SORTIE, { recursive: true });
 
-const serveur = http.createServer((q, r) => {
-  let f = path.join(DIST, decodeURIComponent(q.url.split('?')[0]));
-  if (!f.startsWith(DIST) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) f = path.join(DIST, 'index.html');
-  r.writeHead(200, { 'content-type': TYPES[path.extname(f)] ?? 'application/octet-stream' });
-  fs.createReadStream(f).pipe(r);
-});
-
-let nav, base;
-const fichiers = {};
-
-/** Fabrique une grande photo pleine de détails (visage dessiné ou faux bulletin), comme un vrai appareil. */
-async function fabriquer() {
-  const page = await nav.newPage();
-  for (const type of ['photo', 'bulletin']) {
-    const url = await page.evaluate((t) => {
-      const [l, h] = t === 'photo' ? [2400, 3200] : [3000, 4000];
-      const c = Object.assign(document.createElement('canvas'), { width: l, height: h });
-      const x = c.getContext('2d');
-      x.fillStyle = t === 'photo' ? '#9CC7E8' : '#FAF8F2'; x.fillRect(0, 0, l, h);
-      if (t === 'photo') {
-        x.fillStyle = '#F2B632'; x.fillRect(500, 2300, 1400, 900);
-        x.fillStyle = '#8A5A3B'; x.beginPath(); x.ellipse(1200, 1500, 620, 800, 0, 0, 7); x.fill();
-        x.fillStyle = '#2B1B12'; x.beginPath(); x.ellipse(1200, 900, 660, 420, 0, 0, 7); x.fill();
-        for (const a of [960, 1440]) { x.fillStyle = '#fff'; x.beginPath(); x.arc(a, 1480, 80, 0, 7); x.fill(); x.fillStyle = '#111'; x.beginPath(); x.arc(a, 1480, 40, 0, 7); x.fill(); }
-        x.strokeStyle = '#5A1F1F'; x.lineWidth = 34; x.beginPath(); x.arc(1200, 1750, 220, 0.3, 2.8); x.stroke();
-      } else {
-        x.fillStyle = '#111'; x.font = 'bold 130px sans-serif'; x.fillText('BULLETIN EXEMPLE - Trimestre 1', 260, 340); x.font = '62px sans-serif';
-        for (let i = 0; i < 30; i++) x.fillText(`Matière inventée ${i + 1} ........ ${8 + (i * 7) % 11},50 / 20 ........ Assez bien, continue`, 260, 560 + i * 108);
-      }
-      for (let i = 0; i < 60000; i++) { x.fillStyle = `rgba(${(i * 37) % 255},${(i * 91) % 255},${(i * 53) % 255},.25)`; x.fillRect((i * 7919) % l, (i * 104729) % h, 5, 5); }
-      return c.toDataURL('image/jpeg', 0.95);
-    }, type);
-    fichiers[type] = { name: `${type}.jpg`, mimeType: 'image/jpeg', buffer: Buffer.from(url.split(',')[1], 'base64') };
-  }
-  await page.close();
+// Un serveur par scène. Les deux applications partagent alors la même mémoire de navigateur, comme elles partageront la base.
+function servir() {
+  const s = { appli: 'enseignant' };
+  s.http = http.createServer((q, r) => {
+    const dist = path.join(__dirname, '../../dist', s.appli);
+    let f = path.join(dist, decodeURIComponent(q.url.split('?')[0]));
+    if (!f.startsWith(dist) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) f = path.join(dist, 'index.html');
+    r.writeHead(200, { 'content-type': TYPES[path.extname(f)] ?? 'application/octet-stream', 'cache-control': 'no-store' });
+    fs.createReadStream(f).pipe(r);
+  });
+  return new Promise((ok) => s.http.listen(0, '127.0.0.1', () => { s.url = `http://127.0.0.1:${s.http.address().port}`; ok(s); }));
 }
 
-async function telephone(nom, taille = { width: 390, height: 844 }) {
-  const ctx = await nav.newContext({ viewport: taille, locale: 'fr-FR', timezoneId: 'Africa/Douala', acceptDownloads: true, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
+let nav;
+
+async function telephone(nom, appli, taille = { width: 360, height: 740 }) {
+  const serveur = await servir();
+  serveur.appli = appli;
+  const ctx = await nav.newContext({ viewport: taille, locale: 'fr-FR', timezoneId: 'Africa/Douala', acceptDownloads: true, hasTouch: true, isMobile: true });
   const page = await ctx.newPage();
   page.setDefaultTimeout(8000);
   const erreurs = [];
   page.on('pageerror', (e) => erreurs.push(String(e)));
   page.on('console', (m) => m.type() === 'error' && !/ERR_INTERNET_DISCONNECTED/.test(m.text()) && erreurs.push(m.text()));
   let n = 0;
+  const visible = (l) => l.filter({ visible: true }).first();
   const t = {
-    ctx, page, erreurs, bases: base,
-    voir: (texte) => page.getByText(texte).filter({ visible: true }).first().waitFor(),
+    ctx, page, erreurs, serveur, visible,
+    ouvrir: async (a = serveur.appli) => { serveur.appli = a; await page.goto(serveur.url); },
+    voir: (texte) => visible(page.getByText(texte)).waitFor(),
     absent: async (texte) => assert.equal(await page.getByText(texte).filter({ visible: true }).count(), 0, `« ${texte} » ne doit pas être visible`),
-    toucher: (texte, role = 'button', exact = true) => page.getByRole(role, { name: texte, exact }).filter({ visible: true }).first().click(),
-    // Le navigateur recule un peu après le toucher.
+    toucher: (texte, role = 'button', exact = true) => visible(page.getByRole(role, { name: texte, exact })).click(),
     retour: async () => { await t.toucher('Retour'); await page.waitForTimeout(300); },
-    ecrire: (champ, valeur) => page.getByLabel(champ, { exact: true }).filter({ visible: true }).fill(valeur),
-    capture: async (titre, entiere = false) => {
+    ecrire: (champ, valeur) => visible(page.getByLabel(champ, { exact: true })).fill(valeur),
+    base: () => page.evaluate(() => JSON.parse(localStorage.getItem('essai:base'))),
+    fichier: async (bouton) => {
+      const [f] = await Promise.all([page.waitForEvent('download'), t.toucher(bouton)]);
+      return fs.readFileSync(await f.path(), 'utf8');
+    },
+    capture: async (titre) => {
       await page.waitForTimeout(350);
-      const f = path.join(SORTIE, `${nom}-${String(++n).padStart(2, '0')}-${titre}.png`);
-      if (entiere) {
-        const h = await page.evaluate(() => Math.max(...[...document.querySelectorAll('div')].filter((d) => d.offsetParent && d.scrollHeight > d.clientHeight + 4 && getComputedStyle(d).overflowY === 'auto').map((d) => d.scrollHeight), innerHeight));
-        await page.setViewportSize({ width: taille.width, height: h + 160 });
-        await page.waitForTimeout(150);
-      }
-      await page.screenshot({ path: f });
-      if (entiere) await page.setViewportSize(taille);
-    },
-    photo: async (type) => {
-      const attente = page.waitForEvent('filechooser');
-      await t.toucher('Galerie');
-      await (await attente).setFiles(fichiers[type]);
-      await page.getByLabel(type === 'photo' ? "Aperçu : Photo de l'élève" : 'Aperçu : Bulletin du premier trimestre').filter({ visible: true }).waitFor();
-    },
-    base: () => page.evaluate(() => JSON.parse(localStorage.getItem('demo:base'))),
-    images: () => page.evaluate(() => new Promise((ok) => {
-      const d = indexedDB.open('jeu-concours', 1);
-      d.onsuccess = () => {
-        const s = d.result.transaction('images').objectStore('images');
-        const cles = s.getAllKeys(), vals = s.getAll();
-        vals.onsuccess = async () => ok(await Promise.all(cles.result.map(async (c, i) => { const b = await createImageBitmap(vals.result[i]); return { cle: c, octets: vals.result[i].size, type: vals.result[i].type, l: b.width, h: b.height }; })));
-      };
-    })),
-    inscrire: async (e, { ecole = true, classe = true } = {}) => {
-      await t.photo('photo');
-      await t.photo('bulletin');
-      await t.ecrire('Nom', e.nom);
-      await t.ecrire('Prénom', e.prenom);
-      if (ecole) await t.ecrire('Établissement', e.ecole ?? 'Collège Essai');
-      if (classe) await t.toucher(e.classe ?? '5e', 'radio');
-      await t.ecrire('Numéro WhatsApp', '6 00 00 00 11');
-      for (const b of await page.getByRole('button', { name: 'Même numéro' }).filter({ visible: true }).all()) await b.click();
-      await t.toucher("Le tuteur est d'accord", 'checkbox');
-      await t.toucher('Inscrire');
-    },
-    organisateur: async () => {
-      await page.goto(base);
-      await t.toucher('Organisateur');
-      await t.ecrire('E-mail', 'demo@exemple.cm');
-      await t.ecrire('Mot de passe', 'demo2026');
-      await t.toucher('Se connecter');
-      await t.voir('Tableau de bord');
-    },
-    ouvrirCandidat: async (nomComplet) => {
-      await t.toucher('Candidats');
-      await t.ecrire('Rechercher', nomComplet);
-      await t.toucher(nomComplet);
-      await t.voir('Moyenne lue sur le bulletin (facultatif)');
+      const h = await page.evaluate(() => Math.max(innerHeight, ...[...document.querySelectorAll('div')].filter((d) => d.offsetParent && d.scrollHeight > d.clientHeight + 4 && getComputedStyle(d).overflowY === 'auto').map((d) => d.scrollHeight + 160)));
+      await page.setViewportSize({ width: taille.width, height: Math.min(h, 1700) });
+      await page.waitForTimeout(150);
+      await page.screenshot({ path: path.join(SORTIE, `${nom}-${String(++n).padStart(2, '0')}-${titre}.png`) });
+      await page.setViewportSize(taille);
     },
   };
-  await page.goto(base);
-  await t.voir('Élèves sur ce téléphone');
+  await page.goto(serveur.url);
   return t;
 }
 
+const jour = (n) => new Date(Date.now() + 3600_000 + n * 86400_000).toISOString().slice(0, 10);
+const lisible = (j) => {
+  const l = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(j)).replace('1er', '1');
+  return l[0].toUpperCase() + l.slice(1);
+};
+
 const scenes = {
-  async enseignant() {
-    const t = await telephone('enseignant');
-    await t.capture('accueil', true);
-    await t.toucher("J'inscris mes élèves");
-    await t.ecrire('Ton nom', 'Mme Essai');
-    await t.ecrire('Ton établissement', 'Collège Essai');
-    await t.ecrire('Ton numéro WhatsApp', '600000022');
-    await t.capture('presentation');
+  /** Un enseignant ouvre deux classes, inscrit, fait l'appel sans réseau ; l'administrateur voit et choisit. */
+  async complet() {
+    const t = await telephone('complet', 'enseignant');
+    await t.voir('Votre nom');
+    await t.capture('nom');
+    await t.ecrire('Votre nom', 'M. Essai');
     await t.toucher('Continuer');
-    await t.voir('Aucun élève pour le moment');
-    await t.toucher('Inscrire un élève');
-    await t.page.getByLabel('Établissement', { exact: true }).waitFor();
-    assert.equal(await t.page.getByLabel('Établissement', { exact: true }).inputValue(), 'Collège Essai');
-    await t.toucher('Inscrire');
-    await t.voir('Il reste 9 choses');
-    await t.capture('erreurs', true);
-    await t.inscrire({ prenom: 'Alpha', nom: 'Essai-Un', classe: '4e' }, { ecole: false });
-    await t.voir('Carte de candidat');
-    await t.capture('carte', true);
-    for (const [prenom, nom] of [['Bravo', 'Essai-Deux'], ['Charlie', 'Essai-Trois']]) {
-      await t.toucher('Inscrire un autre élève');
-      await t.page.getByRole('radio', { name: '4e', exact: true, checked: true }).filter({ visible: true }).waitFor();
-      await t.inscrire({ prenom, nom }, { ecole: false, classe: false });
-      await t.page.getByText(prenom, { exact: true }).filter({ visible: true }).first().waitFor();
-    }
-    const [telecharge] = await Promise.all([t.page.waitForEvent('download'), t.toucher('Enregistrer la carte')]);
-    await telecharge.saveAs(path.join(SORTIE, 'enseignant-carte-enregistree.png'));
-    await t.toucher("D'accord");
-    const [wa] = await Promise.all([t.ctx.waitForEvent('page'), t.toucher('Envoyer sur WhatsApp')]);
-    assert.match(decodeURIComponent(wa.url()), /wa\.me\/\?text=.*Charlie|chrome-error|api\.whatsapp/s);
-    await wa.close();
-    await t.toucher('Accueil');
-    await t.toucher("J'inscris mes élèves");
+    await t.voir('Ajoutez votre première classe.');
+    await t.toucher('Ajouter une classe');
+    await t.toucher('2nde', 'checkbox');
+    await t.toucher('1re', 'checkbox');
+    const date = async (champ, n) => {
+      await t.toucher(champ);
+      const cible = t.page.getByRole('checkbox', { name: lisible(jour(n)), exact: true }).filter({ visible: true });
+      await t.visible(t.page.getByRole('button', { name: 'Mois suivant' })).waitFor();
+      if (!(await cible.count())) await t.toucher(n < 0 ? 'Mois précédent' : 'Mois suivant');
+      await cible.first().click();
+    };
+    await date('Début des cours', -4);
+    await date('Fin des cours', -6);
+    await t.voir('La date de fin doit suivre la date de début.');
+    // Une fin déjà choisie : le calendrier s'ouvre sur son mois.
+    await date('Fin des cours', 12);
+    await t.absent('La date de fin doit suivre la date de début.');
+    await t.toucher('Début des cours');
+    await t.capture('dates');
+    await t.toucher('Enregistrer');
+    await t.voir(/^Du \d\d\/\d\d\/\d{4} au/);
+    await t.capture('accueil');
+    await t.toucher('2nde');
+    await t.voir('0 élève');
+    await t.toucher('Ajouter des élèves');
+    await t.ecrire('Nom et prénom, un élève par ligne', '1. Essai Kilo\n2) Essai Lima\n\n- Essai Mike');
+    await t.capture('ajouter');
+    await t.toucher('Ajouter 3 élèves');
     await t.voir('3 élèves');
-    await t.capture('liste', true);
-    const b = await t.base();
-    const mes = b.candidats.filter((c) => c.enseignant?.nom === 'Mme Essai');
-    assert.equal(mes.length, 3);
-    assert.ok(mes.every((c) => c.whatsapp === '+237600000011' && c.tuteur === '+237600000011' && c.classe === '4e' && /^\d{8}$/.test(c.code)));
-    const im = await t.images();
-    assert.equal(im.filter((i) => i.cle.startsWith('local-') && !i.cle.endsWith('vignette')).length, 0, 'photo et bulletin effacés du téléphone');
-    for (const i of im.filter((x) => x.cle.startsWith('serveur-'))) {
-      const [max, cote] = i.cle.endsWith('photo') ? [150, 800] : i.cle.endsWith('bulletin') ? [500, 1600] : [40, 240];
-      assert.ok(i.type === 'image/jpeg' && i.octets <= max * 1024 && Math.max(i.l, i.h) <= cote, JSON.stringify(i));
-    }
-    // Doublon
-    await t.toucher('Inscrire un élève');
-    await t.inscrire({ prenom: 'alpha', nom: 'ESSAI UN' }, { ecole: false, classe: false });
-    await t.voir('Cet élève semble déjà inscrit');
-    await t.capture('doublon');
-    await t.toucher("C'est un autre élève");
-    await t.voir('Carte de candidat');
-    return t;
-  },
+    await t.toucher('Ajouter des élèves');
+    await t.ecrire('Nom et prénom, un élève par ligne', 'essai kilo\nEssai Novembre');
+    await t.toucher('Ajouter 2 élèves');
+    await t.voir('Déjà dans la liste');
+    await t.toucher('Ne pas ajouter');
+    await t.voir('4 élèves');
 
-  async partage() {
-    const t = await telephone('partage', { width: 360, height: 640 });
-    const eleves = [['Delta', 'Essai-A', '6e'], ['Echo', 'Essai-B', 'CM2'], ['Foxtrot', 'Essai-C', 'Tle']];
-    for (const [i, [prenom, nom, classe]] of eleves.entries()) {
-      if (i) await t.toucher('Inscrire un autre élève');
-      else { await t.toucher("Je m'inscris"); await t.capture('page-inscription', true); }
-      await t.inscrire({ prenom, nom, classe });
-      await t.page.getByText(prenom, { exact: true }).filter({ visible: true }).first().waitFor();
-    }
-    await t.organisateur();
-    for (const [prenom, nom] of eleves) {
-      await t.ouvrirCandidat(`${prenom} ${nom}`);
-      await t.toucher('Valider le dossier');
-      await t.voir('Garder la moyenne');
-      await t.retour(); await t.retour();
-    }
-    await t.page.goto(base);
-    await t.toucher('Delta, 6e');
-    await t.voir('Le quiz ouvre dans');
-    await t.absent('6 00 00 00 11');
-    await t.capture('compte-a-rebours', true);
-    await t.page.goto(`${base}/organisateur/reglages`);
-    await t.toucher('Ouvrir le quiz maintenant');
-    await t.capture('reglages', true);
-    // Une minute de moins, car l'heure s'écrit sans les secondes.
-    await t.toucher('Enregistrer');
-    await t.voir('Élèves sur ce téléphone').catch(() => undefined);
-    await t.page.goto(base);
-    for (const [i, [prenom, , classe]] of eleves.entries()) {
-      await t.toucher(`${prenom}, ${classe}`);
-      await t.voir("C'est bien toi ?");
-      if (!i) await t.capture('cest-bien-toi');
-      await t.toucher('Oui, je commence');
-      await t.voir('Question 1 sur 20');
-      for (let q = 1; q <= 20; q++) {
-        await t.voir(`Question ${q} sur 20`);
-        const choix = t.page.getByRole('radio').filter({ visible: true });
-        assert.equal(await choix.count(), 4);
-        await choix.nth(q % 4).click();
-        if (!i && q === 3) await t.capture('question');
-        if (!i && q === 7) {
-          // Coupure : la page est fermée, le temps continue, on reprend à la bonne question.
-          await t.toucher('Suivant');
-          const avant = await t.page.getByLabel(/Temps restant/).filter({ visible: true }).getAttribute('aria-label');
-          await t.page.goto(base);
-          await t.page.waitForTimeout(1500);
-          await t.toucher(`${prenom}, ${classe}`);
-          await t.toucher('Oui, je reprends');
-          await t.voir('Question 8 sur 20');
-          assert.ok((await t.page.getByLabel(/Temps restant/).filter({ visible: true }).getAttribute('aria-label')) < avant, 'le temps doit continuer');
-          continue;
-        }
-        await t.toucher(q === 20 ? 'Terminer' : 'Suivant');
-      }
-      await t.voir(`Bravo ${prenom} !`);
-      if (!i) await t.capture('fini');
-      await t.toucher('Accueil');
-    }
-    await t.toucher('Delta, 6e');
-    await t.voir('Le quiz est terminé.');
-    await t.page.goto(`${base}/organisateur/reglages`);
-    await t.toucher('Résultats publiés', 'checkbox');
-    await t.toucher('Enregistrer');
-    await t.toucher('Publier');
-    await t.page.waitForTimeout(500);
-    await t.page.goto(base);
-    await t.toucher('Delta, 6e');
-    await t.voir(/Rang : \d+ sur/);
-    await t.capture('resultat', true);
-    await t.toucher('Voir les résultats');
-    await t.toucher('Collège', 'radio');
-    await t.voir('Delta E.');
-    await t.capture('classement', true);
-    return t;
-  },
-
-  async reseau() {
-    const t = await telephone('reseau');
-    await t.toucher("Je m'inscris");
-    await t.page.getByLabel('Prénom').waitFor();
-    // Tout le code de la page est chargé avant la coupure, comme dans l'APK.
-    await t.page.evaluate(async () => { for (const s of document.scripts) if (s.src) await fetch(s.src); });
+    await t.page.waitForTimeout(1200);
     await t.ctx.setOffline(true);
-    await t.inscrire({ prenom: 'Golf', nom: 'Essai-Reseau' });
-    await t.voir('Dossier à envoyer');
-    await t.capture('a-envoyer', true);
-    await t.toucher('Accueil');
-    await t.voir('Pas de réseau.');
-    await t.voir('À envoyer');
-    await t.capture('accueil-sans-reseau', true);
-    assert.equal((await t.base()).candidats.length, 30);
-    await t.ctx.setOffline(false);
-    await t.voir('En attente');
-    await t.absent('À envoyer');
-    assert.equal((await t.base()).candidats.length, 31);
-    await t.toucher('Golf, 5e');
-    await t.toucher('Voir la carte');
-    await t.voir(/^\d{4} \d{4}$/);
-    await t.capture('code-arrive', true);
-    // Retrouver un élève avec son code, puis 5 codes faux.
-    await t.page.goto(base);
-    await t.toucher("J'ai déjà un code");
-    await t.ecrire('Code à 8 chiffres', '48291373');
-    await t.toucher('Retrouver');
-    await t.voir('Mireille');
-    await t.page.goto(`${base}/code`);
-    for (let i = 0; i < 5; i++) { await t.ecrire('Code à 8 chiffres', `0000000${i}`); await t.toucher('Retrouver'); await t.page.waitForTimeout(150); }
-    await t.voir('Trop de codes faux.');
-    await t.capture('codes-faux');
-    for (const [lien, texte] of [['reglement', 'EXEMPLE'], ['confidentialite', '3 mois après les résultats']]) {
-      await t.page.goto(`${base}/${lien}`);
-      await t.voir(new RegExp(texte));
-      await t.capture(lien, true);
-    }
-    return t;
-  },
-
-  async organisateur() {
-    const t = await telephone('organisateur');
-    await t.toucher("Je m'inscris");
-    for (const [i, prenom] of ['Hotel', 'India', 'Juliet'].entries()) {
-      if (i) await t.toucher('Inscrire un autre élève');
-      await t.inscrire({ prenom, nom: 'Essai-Orga', classe: '3e' });
-      await t.page.getByText(prenom, { exact: true }).filter({ visible: true }).first().waitFor();
-    }
-    await t.organisateur();
-    await t.capture('tableau', true);
-    await t.toucher('Candidats');
-    await t.page.waitForTimeout(400);
-    await t.capture('candidats');
-    await t.toucher('Plus de filtres');
-    await t.toucher('Mme Exemple-Fouda', 'radio');
-    await t.capture('filtres');
+    await t.toucher("Faire l'appel");
+    await t.voir(lisible(jour(0)));
+    assert.ok(await t.visible(t.page.getByRole('button', { name: 'Jour suivant' })).isDisabled());
+    await t.toucher('Choisir le jour');
+    // Du début jusqu'à aujourd'hui : 5 jours, pas un de plus.
+    assert.equal(await t.page.getByRole('checkbox').filter({ visible: true }).count(), 5);
+    await t.capture('appel-jours');
+    await t.toucher(lisible(jour(-4)), 'checkbox');
+    assert.ok(await t.visible(t.page.getByRole('button', { name: 'Jour précédent' })).isDisabled());
+    await t.toucher('Absent : Essai Lima', 'radio');
+    await t.toucher('Marquer les 3 restants présents');
+    await t.toucher('Retard : Essai Mike', 'radio');
+    await t.toucher('Assiduité, note, remarque');
+    await t.toucher('Très bien', 'radio');
+    await t.ecrire('Note sur 20', '14,5');
+    await t.ecrire('Remarque', 'Participe bien');
+    await t.capture('appel');
     await t.retour();
-
-    await t.ouvrirCandidat('Hotel Essai-Orga');
-    await t.capture('fiche', true);
-    await t.toucher('Bulletin en plein écran');
-    await t.toucher('Plus grand'); await t.toucher('Plus grand');
-    await t.capture('bulletin-zoom');
-    await t.toucher('Fermer');
-    await t.ecrire('Moyenne lue sur le bulletin (facultatif)', '14,5');
-    await t.toucher('Valider le dossier');
-    await t.voir('Garder la moyenne');
-    await t.retour(); await t.retour();
-
-    await t.ouvrirCandidat('India Essai-Orga');
-    await t.toucher('Demander une correction');
-    await t.toucher('Bulletin', 'checkbox');
-    await t.ecrire("Motif pour l'élève", 'Le bulletin est flou');
-    await t.capture('correction', true);
-    await t.toucher('Envoyer la demande');
-    await t.voir('Motif : Le bulletin est flou');
-    await t.retour(); await t.retour();
-
-    await t.ouvrirCandidat('Juliet Essai-Orga');
-    await t.toucher('Refuser');
-    await t.toucher('Refuser le dossier');
-    await t.voir('Refusé');
-    await t.retour(); await t.retour();
-
-    const [csv] = await Promise.all([t.page.waitForEvent('download'), t.toucher('Candidats pour Excel')]);
-    const contenu = fs.readFileSync(await csv.path(), 'utf8');
-    assert.ok(contenu.startsWith('\uFEFFCode;Nom;Prénom') && contenu.includes('14,5') && contenu.split('\r\n').length === 35);
-
-    await t.toucher('Questions du quiz');
-    await t.voir('22 questions');
-    await t.capture('questions');
-    const attente = t.page.waitForEvent('filechooser');
-    await t.toucher('Importer un CSV');
-    await (await attente).setFiles({ name: 'q.csv', mimeType: 'text/csv', buffer: Buffer.from('Niveau;Question;a;b;c;d;bonne\r\nprimaire;Été ou hiver ?;1;2;3;4;2\r\nfaux;x;1;2;3;4;1', 'latin1') });
-    await t.voir('Ajouter 1 question ?');
-    await t.capture('import');
-    await t.toucher('Ajouter');
-    await t.toucher("D'accord");
-    await t.voir('23 questions');
-    await t.toucher('Ajouter une question');
-    await t.page.getByLabel('Choix 1', { exact: true }).waitFor();
-    await t.capture('nouvelle-question');
-
-    // L'élève corrige : seul le bulletin est rouvert.
-    await t.page.goto(base);
-    await t.voir('Refusé');
-    await t.capture('accueil-statuts', true);
-    await t.toucher('India, 3e');
-    await t.voir('Le bulletin est flou');
-    await t.toucher('Corriger');
-    assert.equal(await t.page.getByLabel('Prénom').filter({ visible: true }).count(), 0);
-    await t.photo('bulletin');
-    await t.capture('corriger');
-    await t.toucher('Envoyer la correction');
-    await t.voir('Le dossier est bien arrivé.');
+    await t.capture('classe');
+    await t.retour();
+    await t.voir(/en attente de réseau/);
+    await t.ctx.setOffline(false);
+    await t.visible(t.page.getByText(/en attente de réseau/)).waitFor({ state: 'detached' });
     const b = await t.base();
-    assert.deepEqual(['Hotel', 'India', 'Juliet'].map((p) => b.candidats.find((c) => c.prenom === p).statut), ['valide', 'en_attente', 'refuse']);
-    assert.equal(b.candidats.find((c) => c.prenom === 'Hotel').moyenne, 14.5);
+    const id = (nom) => b.cours.eleves.find((e) => e.nom === nom).id;
+    assert.deepEqual(b.cours.suivis[id('Essai Kilo')][jour(-4)], { presence: 'present', assiduite: 'tres_bien', note: 14.5, remarque: 'Participe bien', par: 'M. Essai' });
+    assert.deepEqual(['Essai Lima', 'Essai Mike'].map((n) => b.cours.suivis[id(n)][jour(-4)].presence), ['absent', 'retard']);
+
+    // Un élève : plusieurs jours d'un coup.
+    await t.toucher('2nde');
+    await t.toucher('Essai Lima');
+    await t.voir('Sélectionnez un ou plusieurs jours');
+    assert.equal(await t.page.getByRole('checkbox').filter({ visible: true }).count(), 5);
+    for (const n of [-1, -2, -3]) await t.toucher(lisible(jour(n)), 'checkbox');
+    await t.voir('3 jours sélectionnés');
+    await t.capture('eleve');
+    await t.toucher('Présent : jours sélectionnés', 'radio');
+    await t.voir('Présent 3 jours sur 4');
+    await t.toucher('Modifier');
+    await t.toucher('Fille', 'radio');
+    await t.ecrire('Établissement', 'Lycée Essai');
+    await t.ecrire('Téléphone du tuteur', '600000044');
+    await t.capture('modifier');
+    await t.toucher('Enregistrer');
+    await t.voir('2nde · Lycée Essai');
+    await t.page.waitForTimeout(1200);
+    // Rouvrir l'application : rien à ressaisir.
+    await t.ouvrir();
+    await t.voir('M. Essai');
+
+    // L'administrateur, sur les mêmes données.
+    await t.ouvrir('admin');
+    await t.voir('0 sur 10 élèves retenus');
+    await t.capture('admin-accueil');
+    await t.toucher('Tous les élèves');
+    await t.toucher('Présence', 'radio');
+    await t.voir('Essai Lima');
+    const ordre = () => t.page.getByRole('checkbox').filter({ visible: true }).evaluateAll((l) => l.map((x) => x.getAttribute('aria-label')));
+    assert.equal((await ordre())[0], 'Retenir Essai Lima');
+    await t.toucher('Note', 'radio');
+    await t.page.waitForTimeout(200);
+    assert.equal((await ordre())[0], 'Retenir Essai Kilo');
+    await t.toucher('Retenir Essai Kilo', 'checkbox');
+    await t.voir('Retenus 1/10');
+    await t.capture('admin-eleves');
+    await t.toucher('Essai Kilo');
+    await t.voir('Retenu pour la formation en IA');
+    await t.voir('Participe bien');
+    await t.capture('admin-eleve');
+    await t.ouvrir('admin');
+    await t.toucher('Premier du lycée');
+    await t.ecrire('Nom et prénom', 'Essai Premier');
+    await t.toucher('Tle', 'radio');
+    await t.ecrire('Lycée', 'Lycée Essai');
+    await t.ecrire('Moyenne sur 20', '16,5');
+    await t.ecrire('Téléphone', '600000055');
+    await t.ecrire('Prime (FCFA)', '50 000');
+    await t.capture('admin-premier');
+    await t.toucher('Enregistrer');
+    await t.voir('Essai Premier');
+    assert.equal((await t.base()).premier.prime, 50000);
+    const totaux = await t.fichier('Totaux par élève');
+    assert.ok(totaux.includes('Essai Lima;2nde;Lycée Essai;F;"=""+237600000044""";4;3;0;1;0;75;;;') && /Essai Kilo;.*;Oui\r\n/.test(totaux), totaux);
+    const jours = await t.fichier('Présences jour par jour');
+    assert.ok(jours.includes(';Essai Kilo;2nde;Présent;Très bien;14,5;Participe bien;M. Essai'), jours);
     return t;
   },
 
-  cours: () => require('./cours.cjs')(telephone),
+  /** L'application de l'administrateur seule, avec ses élèves inventés. */
+  async admin() {
+    const t = await telephone('admin', 'admin');
+    await t.voir('14 élèves');
+    await t.capture('accueil');
+    await t.toucher('Tous les élèves');
+    await t.toucher('Présence', 'radio');
+    await t.capture('liste');
+    const cases = t.page.getByRole('checkbox').filter({ visible: true });
+    for (let i = 0; i < 10; i++) { await cases.nth(i).click(); await t.voir(`Retenus ${i + 1}/10`); }
+    await cases.nth(10).click();
+    await t.voir(/10 élèves sont déjà retenus/);
+    await t.capture('dix');
+    await t.toucher("D'accord");
+    await t.toucher('Retenus 10/10', 'radio');
+    assert.equal(await cases.count(), 10);
+    await t.retour();
+    await t.voir('10 sur 10 élèves retenus');
+    return t;
+  },
 };
 
 (async () => {
-  await new Promise((ok) => serveur.listen(0, '127.0.0.1', ok));
-  base = `http://127.0.0.1:${serveur.address().port}`;
   nav = await chromium.launch();
-  await fabriquer();
   const choix = process.argv.slice(2);
   const noms = Object.keys(scenes).filter((n) => !choix.length || choix.includes(n));
   const r = await Promise.allSettled(noms.map(async (n) => {
     const debut = Date.now();
     const t = await scenes[n]().catch(async (e) => {
-      for (const c of nav.contexts()) for (const p of c.pages()) await p.screenshot({ path: path.join(SORTIE, `ECHEC-${n}-${nav.contexts().indexOf(c)}.png`) }).catch(() => undefined);
+      for (const c of nav.contexts()) for (const p of c.pages()) await p.screenshot({ path: path.join(SORTIE, `ECHEC-${nav.contexts().indexOf(c)}.png`) }).catch(() => undefined);
       throw e;
     });
     assert.deepEqual(t.erreurs, [], 'aucune erreur dans la console');
@@ -398,6 +240,5 @@ const scenes = {
   }));
   r.forEach((x, i) => console.log(x.status === 'fulfilled' ? `OK     ${noms[i]} (${x.value} s)` : `ECHEC  ${noms[i]}\n${x.reason.stack}`));
   await nav.close();
-  serveur.close();
   process.exit(r.every((x) => x.status === 'fulfilled') ? 0 : 1);
 })();

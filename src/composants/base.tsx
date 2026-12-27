@@ -2,9 +2,8 @@ import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps, type TextProps, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { STATUTS } from '@/domaine/types';
 import { Icone, type NomIcone } from './icone';
-import { couleurs, polices, statuts } from './theme';
+import { couleurs, polices } from './theme';
 
 type PropsTexte = TextProps & { taille?: number; poids?: keyof typeof polices; couleur?: string; centre?: boolean };
 
@@ -92,15 +91,6 @@ export function Ecran({ titre, retour = true, children, defile = true, pied, ref
 
 export const Carte = ({ children, style }: { children: ReactNode; style?: ViewStyle }) => <View style={[styles.carte, style]}>{children}</View>;
 
-export function Statut({ statut }: { statut: keyof typeof STATUTS }) {
-  const c = statuts[statut];
-  return (
-    <View style={[styles.statut, { backgroundColor: c.fond }]}>
-      <Texte taille={14} poids="demi" couleur={c.texte}>{STATUTS[statut]}</Texte>
-    </View>
-  );
-}
-
 export function Avis({ children, genre = 'info' }: { children: ReactNode; genre?: 'info' | 'erreur' }) {
   const erreur = genre === 'erreur';
   return (
@@ -186,7 +176,6 @@ const styles = StyleSheet.create({
   danger: { backgroundColor: couleurs.rougePale },
   lien: { minHeight: 48 },
   carte: { borderWidth: 1.5, borderColor: couleurs.ligne, borderRadius: 18, padding: 16, gap: 10, backgroundColor: couleurs.fond },
-  statut: { alignSelf: 'flex-start', borderRadius: 99, paddingHorizontal: 12, paddingVertical: 4 },
   avis: { backgroundColor: couleurs.pale, borderRadius: 14, padding: 14 },
   saisie: { minHeight: 56, borderWidth: 2, borderColor: couleurs.ligne, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10, fontFamily: polices.normal, fontSize: 18, color: couleurs.texte, backgroundColor: couleurs.fond },
   multi: { minHeight: 120, textAlignVertical: 'top' },

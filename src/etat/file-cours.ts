@@ -1,20 +1,16 @@
-import { appliquer, cleChangement, coursVide, type ChangementCours, type Cours } from '@/domaine/cours';
-import { ErreurService, type DataService } from '@/services/contrat';
+import { appliquer, cleChangement, coursVide, type Changement, type Cours } from '@/domaine/cours';
+import type { ServiceEnseignant } from '@/services/contrat';
 
 type Outils = {
   lire(cle: string): Promise<string | null>;
   ecrire(cle: string, valeur: string): Promise<void>;
-  service: Pick<DataService, 'cours' | 'enregistrerCours' | 'rejoindreCours'>;
+  service: ServiceEnseignant;
   enLigne(): Promise<boolean>;
   uuid(): string;
 };
 
 export type EtatCours = {
   pret: boolean;
-  /** Ce téléphone a le code des enseignants. */
-  acces: boolean;
-  /** La dernière classe ouverte. */
-  classe: string | null;
   /** La copie du téléphone, avec les changements pas encore envoyés. */
   cours: Cours;
   aEnvoyer: number;
@@ -22,18 +18,19 @@ export type EtatCours = {
 };
 
 type SansId<T> = T extends unknown ? Omit<T, 'id'> : never;
-export type NouveauChangement = SansId<ChangementCours>;
+export type NouveauChangement = SansId<Changement>;
 
 const ATTENTE = 'cours:attente';
 const COPIE = 'cours:copie';
-const PROFIL = 'cours:profil';
+
+/** Les dates d'une classe partent avant ses élèves, et les élèves avant leurs présences. */
+const rang = (x: Changement) => (x.type === 'periode' ? (x.periode ? 0 : 4) : { eleve: 1, suivi: 2, retirer: 3 }[x.type]);
 
 /** Les cours marchent sans réseau : tout est noté sur le téléphone, puis envoyé dès que possible. */
 export class FileCours {
   private copie: Cours = coursVide();
-  private attente: ChangementCours[] = [];
-  private profil = { acces: false, classe: null as string | null };
-  private etat: EtatCours = { pret: false, acces: false, classe: null, cours: this.copie, aEnvoyer: 0, refus: null };
+  private attente: Changement[] = [];
+  private etat: EtatCours = { pret: false, cours: this.copie, aEnvoyer: 0, refus: null };
   private pret: Promise<void> | null = null;
   private envoi: Promise<void> | null = null;
   private envois = 0;
@@ -50,7 +47,7 @@ export class FileCours {
   };
 
   private montrer(plus: Partial<EtatCours> = {}) {
-    this.etat = { ...this.etat, ...plus, ...this.profil, cours: this.attente.reduce(appliquer, this.copie), aEnvoyer: this.attente.length };
+    this.etat = { ...this.etat, ...plus, cours: this.attente.reduce(appliquer, this.copie), aEnvoyer: this.attente.length };
     this.ecouteurs.forEach((f) => f());
   }
 
@@ -65,32 +62,17 @@ export class FileCours {
       };
       this.copie = await lire(COPIE, this.copie);
       this.attente = await lire(ATTENTE, this.attente);
-      this.profil = await lire(PROFIL, this.profil);
       this.montrer({ pret: true });
     })();
     return this.pret;
   }
 
-  private async garderProfil(x: Partial<typeof this.profil>) {
-    this.profil = { ...this.profil, ...x };
-    this.montrer();
-    await this.o.ecrire(PROFIL, JSON.stringify(this.profil));
-  }
-
-  choisirClasse = (classe: string) => this.garderProfil({ classe });
-
-  async rejoindre(code: string) {
-    await this.o.service.rejoindreCours(code);
-    await this.garderProfil({ acces: true });
-    await this.synchroniser();
-  }
-
   /** Visible tout de suite, rangé sur le téléphone, envoyé un peu après la dernière touche. */
   async noter(nouveaux: NouveauChangement[]) {
     await this.charger();
-    const xs = nouveaux.map((x) => ({ ...x, id: this.o.uuid() }) as ChangementCours);
+    const xs = nouveaux.map((x) => ({ ...x, id: this.o.uuid() }) as Changement);
     const cles = new Set(xs.map(cleChangement));
-    this.attente = [...this.attente.filter((x) => !cles.has(cleChangement(x))), ...xs];
+    this.attente = [...this.attente.filter((x) => !cles.has(cleChangement(x))), ...xs].sort((a, b) => rang(a) - rang(b));
     this.montrer();
     await this.garderAttente();
     if (this.minuterie) clearTimeout(this.minuterie);
@@ -108,10 +90,10 @@ export class FileCours {
 
   private async toutEnvoyer() {
     await this.charger();
-    while (this.attente.length && this.profil.acces && (await this.o.enLigne())) {
+    while (this.attente.length && (await this.o.enLigne())) {
       const lot = this.attente.slice(0, 200);
       try {
-        const { refus } = await this.o.service.enregistrerCours(lot);
+        const { refus } = await this.o.service.enregistrer(lot);
         const refuses = new Set(refus.map((r) => r.id));
         this.copie = lot.filter((x) => !refuses.has(x.id)).reduce(appliquer, this.copie);
         this.envois++;
@@ -121,8 +103,7 @@ export class FileCours {
         this.montrer(refus.length ? { refus: refus[0].message } : {});
         await this.garderAttente();
         await this.garderCopie();
-      } catch (e) {
-        await this.perdreAcces(e);
+      } catch {
         return; // coupure ou panne : on réessaiera
       }
     }
@@ -130,14 +111,10 @@ export class FileCours {
 
   private garderCopie = () => this.o.ecrire(COPIE, JSON.stringify(this.copie)).catch(() => undefined);
 
-  private async perdreAcces(e: unknown) {
-    if (e instanceof ErreurService && e.code === 'acces') await this.garderProfil({ acces: false });
-  }
-
   /** Envoie, puis reprend ce que les collègues ont noté. */
   async synchroniser() {
     await this.envoyer();
-    if (!this.profil.acces || !(await this.o.enLigne())) return;
+    if (!(await this.o.enLigne())) return;
     const avant = this.envois;
     try {
       const cours = await this.o.service.cours();
@@ -145,8 +122,8 @@ export class FileCours {
       this.copie = cours;
       this.montrer();
       await this.garderCopie();
-    } catch (e) {
-      await this.perdreAcces(e);
+    } catch {
+      // Sans réseau, on garde la dernière copie.
     }
   }
 }

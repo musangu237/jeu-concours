@@ -15,13 +15,15 @@ const medaille = (mono) => `
   <circle cx="660" cy="690" r="142" fill="${mono ? '#000' : '#FFC93C'}" stroke="${mono ? '#fff' : '#fff'}" stroke-width="${mono ? 0 : 20}"/>
   <path d="M660 596l28 60 66 8-49 45 13 65-58-32-58 32 13-65-49-45 66-8z" fill="${mono ? '#fff' : '#FFF'}"/>`;
 const svg = (fond, mono, echelle) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="100%" height="100%">
-  ${fond ? '<rect width="1024" height="1024" fill="#2DD4C5"/>' : ''}
+  ${fond ? `<rect width="1024" height="1024" fill="${fond}"/>` : ''}
   <g transform="translate(512 512) scale(${echelle}) translate(-512 -512)">${cahier(mono)}${medaille(mono)}</g></svg>`;
 (async () => {
   const nav = await chromium.launch();
   const sortie = [
-    ['icon.png', 1024, svg(true, false, 1.02)],
-    ['favicon.png', 96, svg(true, false, 1.1)],
+    ['icon.png', 1024, svg('#2DD4C5', false, 1.02)],
+    ['icon-admin.png', 1024, svg('#FFC93C', false, 1.02).replaceAll('fill="#FFC93C" stroke', 'fill="#0B8F87" stroke')],
+    ['android-icon-admin.png', 1024, svg(false, false, 0.72).replaceAll('#FFC93C', '#0B8F87')],
+    ['favicon.png', 96, svg('#2DD4C5', false, 1.1)],
     ['splash-icon.png', 512, svg(false, false, 1.2)],
     ['android-icon-foreground.png', 1024, svg(false, false, 0.72)],
     ['android-icon-monochrome.png', 1024, svg(false, true, 0.72).replaceAll('fill="#fff"', 'fill="#fff"')],

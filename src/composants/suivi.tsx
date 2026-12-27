@@ -2,9 +2,22 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { ASSIDUITES, PRESENCES, lireNote, type Presence, type Suivi } from '@/domaine/cours';
 import { Bouton, Champ, Puces, Texte } from './base';
-import { couleurs, statuts } from './theme';
+import { couleurs } from './theme';
 
-export const COULEURS_PRESENCE: Record<Presence, string> = { present: statuts.valide.fond, retard: couleurs.jaune, absent: '#F9C6CB' };
+const COULEURS_PRESENCE: Record<Presence, string> = { present: couleurs.vert, retard: couleurs.jaune, absent: couleurs.rose };
+
+export const marquePresence = (s: Suivi | undefined) => (s ? { fond: COULEURS_PRESENCE[s.presence], mot: PRESENCES.find((p) => p.cle === s.presence)!.nom } : null);
+
+export const LegendePresence = () => (
+  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>
+    {PRESENCES.map((p) => (
+      <View key={p.cle} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <View style={{ width: 18, height: 18, borderRadius: 6, backgroundColor: COULEURS_PRESENCE[p.cle] }} />
+        <Texte taille={14} couleur={couleurs.doux}>{p.nom}</Texte>
+      </View>
+    ))}
+  </View>
+);
 
 /** Présent, Retard, Absent. `pour` complète le nom lu par les lecteurs d'écran. */
 export function ChoixPresence({ valeur, surChoix, pour }: { valeur: Presence | null; surChoix: (p: Presence) => void; pour: string }) {
@@ -36,7 +49,7 @@ export function DetailsSuivi({ suivi: s, changer, effacer }: { suivi: Suivi; cha
         <Puces choix={ASSIDUITES} valeur={s.assiduite} surChoix={(assiduite) => changer({ assiduite: assiduite === s.assiduite ? null : assiduite })} />
       </View>
       <Champ
-        titre="Note sur 20" value={note} keyboardType="decimal-pad" maxLength={5} placeholder="Exemple : 14,5" erreur={lue === undefined ? 'La note va de 0 à 20.' : null}
+        titre="Note sur 20" value={note} keyboardType="decimal-pad" maxLength={5} erreur={lue === undefined ? 'La note va de 0 à 20.' : null}
         onChangeText={(t) => {
           setNote(t);
           const n = lireNote(t);
