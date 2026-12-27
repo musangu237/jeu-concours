@@ -41,7 +41,7 @@
     "scenes": "node outils/lancer.cjs enseignant --construire && node outils/lancer.cjs admin --construire && node outils/scenes/jouer.cjs",
     "enseignant": "node outils/lancer.cjs enseignant",
     "admin": "node outils/lancer.cjs admin",
-    "eas-build-post-install": "node outils/attendre-serveurs.cjs"
+    "eas-build-post-install": "node outils/preparer-build.cjs"
   },
   "private": true
 }

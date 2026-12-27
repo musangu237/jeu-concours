@@ -1,0 +1,18 @@
+// Maven Central limite les serveurs d'Expo (code 429). On passe par la copie tenue par Google.
+def miroir = 'https://maven-central.storage-download.googleapis.com/maven2/'
+def changer = { depots ->
+  depots.all { d ->
+    if (d instanceof org.gradle.api.artifacts.repositories.MavenArtifactRepository && d.url.toString() ==~ /https:\/\/(repo\.maven\.apache\.org|repo1\.maven\.org)\/maven2\/?/) {
+      d.setUrl(miroir)
+    }
+  }
+}
+beforeSettings { s ->
+  changer(s.pluginManagement.repositories)
+  changer(s.buildscript.repositories)
+  changer(s.dependencyResolutionManagement.repositories)
+}
+allprojects {
+  changer(buildscript.repositories)
+  changer(repositories)
+}
