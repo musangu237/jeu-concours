@@ -11,7 +11,8 @@
       },
       "env": {
         "APP_VARIANTE": "test",
-        "EXPO_PUBLIC_DATA_MODE": "demo"
+        "EXPO_PUBLIC_DATA_MODE": "demo",
+        "EAS_BUILD_DISABLE_MAVEN_CACHE": "1"
       },
       "autoIncrement": true
     },

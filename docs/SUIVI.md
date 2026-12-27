@@ -37,5 +37,7 @@ Fait en mode `demo` : écrans `src/app/cours`, page `organisateur/cours`, règle
 
 À décider avec l'utilisateur à la fin des cours : la règle de sélection.
 
+Builds : le 27/12/2026, deux builds `preview` ont échoué, car le serveur Maven d'Expo ne répondait pas. `EAS_BUILD_DISABLE_MAVEN_CACHE` l'évite dans `eas.json`.
+
 ## Phase 3 : la base Supabase — à faire, après « APK validé »
 ## Phase 4 : PRODUCTION.md — à faire
